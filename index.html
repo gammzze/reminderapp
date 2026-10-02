@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reminder App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="manifest" href="manifest.json">
+</head>
+<body class="bg-slate-100 h-screen flex flex-col justify-center items-center">
+
+    <!-- GİRİŞ / KAYIT EKRANI -->
+    <div id="login-container" class="bg-white p-8 rounded-2xl shadow-xl w-96">
+        <div class="text-center mb-6">
+            <span class="text-4xl">🔒</span>
+            <h1 class="text-2xl font-bold text-slate-800 mt-2">Reminder App</h1>
+            <p id="form-subtitle" class="text-sm text-slate-500">Lütfen giriş yapın</p>
+        </div>
+
+        <!-- Sekme Butonları -->
+        <div class="flex mb-6 bg-slate-100 p-1 rounded-lg">
+            <button onclick="switchTab('login')" id="tab-login" class="flex-1 py-1.5 text-sm font-semibold rounded-md bg-white shadow text-indigo-600 transition">Giriş Yap</button>
+            <button onclick="switchTab('register')" id="tab-register" class="flex-1 py-1.5 text-sm font-semibold rounded-md text-slate-500 transition">Kayıt Ol</button>
+        </div>
+        
+        <!-- Form -->
+        <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">E-posta / Kullanıcı Adı</label>
+                <input type="text" id="username" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Şifre</label>
+                <input type="password" id="password" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+            <button type="submit" id="auth-btn" class="w-full bg-indigo-600 text-white py-2 rounded-lg font-semibold hover:bg-indigo-700 transition">Giriş Yap</button>
+        </form>
+        <p id="error-msg" class="text-red-500 text-sm text-center mt-4 hidden"></p>
+        <p id="success-msg" class="text-emerald-600 text-sm text-center mt-4 hidden"></p>
+    </div>
+
+    <!-- ANA EKRAN (HATIRLATICILAR) -->
+    <div id="app-container" class="hidden bg-white p-6 rounded-2xl shadow-xl w-[500px] h-[700px] flex flex-col">
+        <div class="flex justify-between items-center mb-4 border-b pb-3">
+            <h2 class="text-xl font-bold text-slate-800">Hatırlatıcılarım 📝</h2>
+            <button onclick="handleLogout()" class="text-red-500 text-sm font-semibold hover:underline">Çıkış Yap</button>
+        </div>
+        
+        <!-- Hatırlatıcı Ekleme Formu -->
+        <form onsubmit="handleAddEvent(event)" class="mb-4 bg-slate-50 p-3 rounded-xl border space-y-2">
+            <input type="text" id="event-title" placeholder="Başlık..." required class="w-full px-3 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" id="event-desc" placeholder="Açıklama..." class="w-full px-3 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Hatırlatma Zamanı:</label>
+                <input type="datetime-local" id="event-time" required class="w-full px-3 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 text-white py-1.5 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition">+ Hatırlatıcı Ekle</button>
+        </form>
+
+        <div id="reminders-list" class="flex-1 overflow-y-auto space-y-3 pr-1">
+            <!-- Hatırlatıcılar buraya gelecek -->
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+        let isRegisterMode = false;
+
+        if (Notification.permission !== "granted") {
+            Notification.requestPermission();
+        }
+
+        function switchTab(mode) {
+            isRegisterMode = (mode === 'register');
+            const authBtn = document.getElementById('auth-btn');
+            const subtitle = document.getElementById('form-subtitle');
+            const tabLogin = document.getElementById('tab-login');
+            const tabRegister = document.getElementById('tab-register');
+            
+            document.getElementById('error-msg').classList.add('hidden');
+            document.getElementById('success-msg').classList.add('hidden');
+
+            if (isRegisterMode) {
+                authBtn.textContent = "Kayıt Ol";
+                subtitle.textContent = "Yeni hesap oluşturun";
+                tabRegister.className = "flex-1 py-1.5 text-sm font-semibold rounded-md bg-white shadow text-indigo-600 transition";
+                tabLogin.className = "flex-1 py-1.5 text-sm font-semibold rounded-md text-slate-500 transition";
+            } else {
+                authBtn.textContent = "Giriş Yap";
+                subtitle.textContent = "Lütfen giriş yapın";
+                tabLogin.className = "flex-1 py-1.5 text-sm font-semibold rounded-md bg-white shadow text-indigo-600 transition";
+                tabRegister.className = "flex-1 py-1.5 text-sm font-semibold rounded-md text-slate-500 transition";
+            }
+        }
+
+        async function handleAuth(event) {
+            event.preventDefault();
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const errorMsg = document.getElementById('error-msg');
+            const successMsg = document.getElementById('success-msg');
+
+            errorMsg.classList.add('hidden');
+            successMsg.classList.add('hidden');
+
+            if (isRegisterMode) {
+                try {
+                    const response = await fetch(`${API_URL}/register`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, password })
+                    });
+                    if (response.ok) {
+                        successMsg.textContent = "Kayıt başarılı! Şimdi giriş yapabilirsiniz.";
+                        successMsg.classList.remove('hidden');
+                        switchTab('login');
+                    } else {
+                        const err = await response.json();
+                        errorMsg.textContent = err.detail || "Kayıt başarısız!";
+                        errorMsg.classList.remove('hidden');
+                    }
+                } catch (e) {
+                    errorMsg.textContent = "Sunucuya ulaşılamıyor!";
+                    errorMsg.classList.add('hidden'); // Düzeltilmiş hata sınıfı
+                }
+            } else {
+                const formData = new URLSearchParams();
+                formData.append('username', username);
+                formData.append('password', password);
+
+                try {
+                    const response = await fetch(`${API_URL}/login`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: formData
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        localStorage.setItem('token', data.access_token);
+                        showAppScreen();
+                        fetchReminders();
+                    } else {
+                        const err = await response.json();
+                        errorMsg.textContent = err.detail || "Giriş başarısız!";
+                        errorMsg.classList.remove('hidden');
+                    }
+                } catch (e) {
+                    errorMsg.textContent = "Sunucuya ulaşılamıyor!";
+                    errorMsg.classList.remove('hidden');
+                }
+            }
+        }
+
+        async function fetchReminders() {
+            const token = localStorage.getItem('token');
+            const listContainer = document.getElementById('reminders-list');
+
+            try {
+                const response = await fetch(`${API_URL}/events/`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const reminders = await response.json();
+                    listContainer.innerHTML = "";
+
+                    if (reminders.length === 0) {
+                        listContainer.innerHTML = `<p class="text-center text-slate-400 mt-10">Henüz hiç hatırlatıcı eklenmemiş.</p>`;
+                        return;
+                    }
+
+                    reminders.forEach(item => {
+                        listContainer.innerHTML += `
+                            <div class="p-3 bg-white border rounded-xl flex items-start space-x-3 shadow-sm">
+                                <span class="text-xl">🔔</span>
+                                <div class="flex-1">
+                                    <h3 class="font-semibold text-slate-800">${item.title || 'Başlıksız'}</h3>
+                                    <p class="text-sm text-slate-500">${item.description || 'Açıklama yok'}</p>
+                                    <span class="text-xs text-indigo-600 font-medium bg-indigo-50 px-2 py-0.5 rounded mt-1 inline-block">📅 ${item.reminder_time.replace('T', ' ')}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+            } catch (e) {
+                console.error("Veri çekme hatası:", e);
+            }
+        }
+
+        async function handleAddEvent(event) {
+            event.preventDefault();
+            const token = localStorage.getItem('token');
+            const title = document.getElementById('event-title').value.trim();
+            const description = document.getElementById('event-desc').value.trim();
+            const reminder_time = document.getElementById('event-time').value;
+
+            try {
+                const response = await fetch(`${API_URL}/events/`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}` 
+                    },
+                    body: JSON.stringify({ title, description, reminder_time })
+                });
+
+                if (response.ok) {
+                    document.getElementById('event-title').value = '';
+                    document.getElementById('event-desc').value = '';
+                    document.getElementById('event-time').value = '';
+                    fetchReminders();
+                    alert("Hatırlatıcı başarıyla kuruldu!");
+                }
+            } catch (e) {
+                console.error("Ekleme hatası:", e);
+            }
+        }
+
+        // Her 10 saniyede bir yerel saate göre kontrol et
+        setInterval(async () => {
+            const token = localStorage.getItem('token');
+            if (!token) return;
+
+            try {
+                const response = await fetch(`${API_URL}/events/`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const reminders = await response.json();
+                    
+                    // UTC yerine bilgisayarın yerel saatini YYYY-MM-DDTHH:MM formatında al
+                    const now = new Date();
+                    const year = now.getFullYear();
+                    const month = String(now.getMonth() + 1).padStart(2, '0');
+                    const day = String(now.getDate()).padStart(2, '0');
+                    const hours = String(now.getHours()).padStart(2, '0');
+                    const minutes = String(now.getMinutes()).padStart(2, '0');
+                    const localNow = `${year}-${month}-${day}T${hours}:${minutes}`;
+
+                    reminders.forEach(item => {
+                        // Veritabanındaki saat ile yerel saati karşılaştır
+                        if (item.reminder_time === localNow) {
+                            if (Notification.permission === "granted") {
+                                new Notification("⏰ Hatırlatıcı Zamanı!", {
+                                    body: `${item.title}: ${item.description || ''}`,
+                                    icon: "https://cdn-icons-png.flaticon.com/512/3236/3236785.png"
+                                });
+                            }
+                        }
+                    });
+                }
+            } catch (e) {}
+        }, 10000);
+
+        function showAppScreen() {
+            document.getElementById('login-container').classList.add('hidden');
+            document.getElementById('app-container').classList.remove('hidden');
+        }
+
+        function handleLogout() {
+            localStorage.removeItem('token');
+            document.getElementById('app-container').classList.add('hidden');
+            document.getElementById('login-container').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
