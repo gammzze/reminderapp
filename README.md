@@ -1,93 +1,100 @@
-Markdown
-# 🔔 Cross-Platform Reminder App
+# 🔔 Reminder App
 
-<div align="center">
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?logo=tailwind-css&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-5A0FC8?logo=pwa&logoColor=white)
 
-  <img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/FastAPI-0.100%2B-005571?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI">
-  <img src="https://img.shields.io/badge/Tailwind_CSS-3.0-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS">
-  <img src="https://img.shields.io/badge/PWA-Enabled-purple?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA">
-  <img src="https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge" alt="License">
+A reminder application with a FastAPI backend and two clients: a browser app that can be installed as a PWA and sends native desktop notifications, and a Flutter app. Built as a learning project to practise REST API design, token-based request flow and cross-platform clients.
 
-  <p>A professional-grade, modern full-stack web and desktop reminder application engineered with a robust FastAPI backend and a responsive Tailwind CSS frontend, featuring native desktop notifications and Progressive Web App (PWA) capabilities.</p>
+## Features
 
-</div>
+- **Accounts:** Register (`/register`) and log in (`/login`) using FastAPI's OAuth2 password flow. Each user only sees their own reminders.
+- **Time-based reminders:** Create reminders with a title, description and minute-precision date and time (HTML5 `datetime-local`).
+- **Desktop notifications:** The web client checks reminders periodically and shows a native notification through the browser Notification API when one is due.
+- **Installable app:** A web app manifest lets the client be installed as a standalone desktop window (PWA).
+- **Flutter client:** A second client with login and reminder list screens, talking to the same API.
+- **One-click start:** `baslat.bat` starts the API and opens the web client on Windows.
 
----
-
-## 🌟 Key Features
-
-* **🔒 Secure Authentication:** Token-based security utilizing OAuth2 standards with dedicated user registration (`/register`) and login (`/login`) workflows.
-* **⏰ Smart Time-Specific Scheduling:** Integrated local-time synchronization supporting precise minute-level task scheduling via modern HTML5 datetime pickers.
-* **🔔 Native Desktop Notifications:** Automated background polling system leveraging the browser's `Notification API` to trigger real-time Windows native desktop alerts when tasks come due.
-* **📱 PWA (Progressive Web App) Support:** Fully configured web app manifest (`manifest.json`) enabling seamless installation as an independent desktop application shortcut.
-* **⚡ Automated Execution Script:** Custom Windows batch automation (`baslat.bat`) that initializes the virtual environment, boots the Uvicorn server, and launches the interface instantly.
-
----
-
-## 🛠️ Tech Stack
-
-### Backend
-* **Python** & **FastAPI** (High-performance asynchronous web framework)
-* **Uvicorn** (ASGI server with live-reload capabilities)
-* **Pydantic** & **OAuth2 / Passlib** (Data validation and secure password hashing)
-
-### Frontend & Client
-* **HTML5** & **Tailwind CSS** (Modern, utility-first responsive UI design)
-* **JavaScript (ES6+)** (Asynchronous Fetch API & browser Notification management)
-
-### Deployment & Tooling
-* **Git & GitHub** (Version control and collaboration)
-* **PWA Manifest API** (Desktop cross-platform installability)
-* **Windows Batch Scripting** (Environment orchestration)
-
----
-
-## 📂 Project Architecture
+## Architecture
 
 ```text
-reminderapp/
-│
-├── main.py              # FastAPI application entry point & API endpoints
-├── database.py          # Database configuration and session management
-├── models.py            # SQLAlchemy database models (Users & Events)
-├── hashing.py           # Password hashing utilities (Bcrypt)
-├── index.html           # Frontend user interface (Tailwind & Client JS)
-├── manifest.json        # PWA configuration for desktop installation
-├── baslat.bat           # One-click automated launch script
-└── venv/                # Python virtual environment
-🚀 Quick Start & Installation
-Prerequisites
-Python 3.10 or higher installed on your machine.
+┌────────────────────────┐      ┌────────────────────────┐
+│ Web client             │      │ Flutter client         │
+│ index.html, Tailwind   │      │ frontend/lib/main.dart │
+└───────────┬────────────┘      └───────────┬────────────┘
+            │      HTTP + Bearer token      │
+            └───────────────┬───────────────┘
+                            ▼
+                ┌───────────────────────┐
+                │ FastAPI (main.py)     │
+                │ /register  /login     │
+                │ GET/POST /events/     │
+                └───────────────────────┘
+```
 
-Microsoft Edge or Google Chrome (for PWA and notification support).
+| Endpoint | Method | Description |
+|---|---|---|
+| `/register` | POST | Creates a user |
+| `/login` | POST | Returns a bearer token (OAuth2 password form) |
+| `/events/` | GET | Lists the current user's reminders |
+| `/events/` | POST | Creates a reminder for the current user |
 
-Setup & Running the Application
-Clone the repository:
+## Current limitations and roadmap
 
-Bash
-git clone [https://github.com/your-username/reminderapp.git](https://github.com/your-username/reminderapp.git)
+This is a learning project and the current version keeps things simple on purpose:
+
+- Users and reminders are stored **in memory**, so they reset when the server restarts.
+- Passwords are compared as plain text and the token is a simple placeholder, not a signed JWT.
+
+The building blocks for the next version are already in the repository but not yet wired into `main.py`:
+
+- [ ] `database.py` and `models.py`: SQL Server persistence with SQLAlchemy
+- [ ] `hashing.py`: bcrypt password hashing with passlib
+- [ ] `token_mimarisi.py`: signed JWT access tokens with expiry (the secret key moves to an environment variable)
+
+## Getting started
+
+**Requirements:** Python 3.10+, and Edge or Chrome for notifications and PWA install.
+
+```bash
+git clone https://github.com/gammzze/reminderapp.git
 cd reminderapp
-Launch via Automation Script:
-Simply double-click the baslat.bat file in the root directory. This script will automatically verify dependencies, start the FastAPI backend server on port 8000, and open your application interface.
-
-Manual Execution (Alternative):
-If you prefer using the terminal:
-
-Bash
-# Activate virtual environment
-source venv/Scripts/activate  # For Git Bash / Windows
-
-# Run the FastAPI server
+python -m venv venv
+venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
 uvicorn main:app --reload
-💡 Usage Guide
-Register/Login: Open the application, switch to the Sign Up tab to create a new user profile, and log in securely.
+```
 
-Add a Reminder: Fill out the title, description, and target reminder date/time using the scheduling form.
+The API runs at `http://127.0.0.1:8000` and its interactive docs at `http://127.0.0.1:8000/docs`.
 
-Enable Notifications: Allow browser notification permissions when prompted to ensure desktop alerts function smoothly.
+Serve `index.html` with a local server (for example the VS Code Live Server extension on port 5500) and open it in the browser. On Windows, `baslat.bat` does both steps.
 
-Install as App: Click the install icon in your browser's address bar to run the app as a dedicated desktop window.
+**Flutter client:** With the API running, start it from the `frontend` folder:
 
-📜 License
-This project is open-source and available under the MIT License.
+```bash
+cd frontend
+flutter pub get
+flutter run
+```
+
+## Usage
+
+1. Create an account on the **Sign Up** tab and log in.
+2. Add a reminder with a title, description and date/time.
+3. Allow notifications when the browser asks.
+4. Optionally install the app from the install icon in the address bar.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python, FastAPI, Uvicorn, Pydantic |
+| Web client | HTML5, Tailwind CSS, JavaScript (Fetch API, Notification API) |
+| Mobile/desktop client | Flutter, Dart (`http` package) |
+| Tooling | Git, GitHub, Windows batch script |
+
+## Author
+
+**Gamze Ayar** · Information Systems Engineering, Kocaeli University · [GitHub](https://github.com/gammzze)
